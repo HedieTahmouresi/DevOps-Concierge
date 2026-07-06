@@ -1,0 +1,8 @@
+repos:
+  - repo: local
+    hooks:
+      - id: semgrep-secrets
+        name: Detect Hardcoded Secrets
+        entry: uv run semgrep --config semgrep-rules.yaml --error
+        language: system
+        files: \.py$

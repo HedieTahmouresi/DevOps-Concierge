@@ -12,11 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from collections.abc import AsyncGenerator
 from typing import Any
 
 from google.adk.agents import LlmAgent
 from google.adk.agents.context import Context
 from google.adk.events.event import Event, EventActions
+from google.adk.events.request_input import RequestInput
 from google.adk.workflow import START, FunctionNode, Workflow
 from pydantic import BaseModel, Field
 
@@ -121,6 +123,42 @@ def default_triage_fn(ctx: Context, node_input: Any) -> Event:
 
 Default_Triage = FunctionNode(name="Default_Triage", func=default_triage_fn)
 
+
+async def security_gate_fn(
+    ctx: Context, node_input: Any
+) -> AsyncGenerator[RequestInput | Event, None]:
+    """Human-in-the-Loop breakpoint node verifying proposed patches."""
+    pending_patch = ctx.state.get("pending_patch", "")
+    if not pending_patch:
+        yield Event(output="No pending patch found.")
+        return
+
+    # Check if we are resuming from user input
+    interrupt_id = "patch_approval"
+    if ctx.resume_inputs and interrupt_id in ctx.resume_inputs:
+        user_response = ctx.resume_inputs[interrupt_id]
+        if str(user_response).strip().lower() in ["yes", "y", "approve"]:
+            yield Event(output="User approved the patch. Patch is verified.")
+        else:
+            yield Event(output="User rejected the patch. Halting execution.")
+        return
+
+    # Print proposed file diff to the console
+    print("\n=================== PROPOSED PATCH DIFF ===================")
+    print(pending_patch)
+    print("============================================================\n")
+
+    # Halt and yield RequestInput to block for user authorization
+    yield RequestInput(
+        interrupt_id=interrupt_id,
+        message=f"Authorize the proposed patch? (yes/no)\nDiff:\n{pending_patch}",
+    )
+
+
+Security_Gate = FunctionNode(
+    name="Security_Gate", func=security_gate_fn, rerun_on_resume=True
+)
+
 # Workflow definition
 workflow_agent = Workflow(
     name="devops_orchestrator",
@@ -135,5 +173,7 @@ workflow_agent = Workflow(
                 "__DEFAULT__": Default_Triage,
             },
         ),
+        (Network_Specialist, Security_Gate),
+        (Security_Specialist, Security_Gate),
     ],
 )

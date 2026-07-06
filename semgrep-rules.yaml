@@ -1,0 +1,14 @@
+rules:
+  - id: detect-api-key
+    patterns:
+      - pattern: $KEY = "$VAL"
+      - metavariable-regex:
+          metavariable: $VAL
+          regex: (?i)(AIzaSy[A-Za-z0-9_-]+)
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: (?i)(api_key|secret|password|token)
+    message: "Detected potential hardcoded API key or secret in $KEY"
+    severity: ERROR
+    languages:
+      - python
