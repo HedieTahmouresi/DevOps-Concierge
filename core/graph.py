@@ -20,6 +20,8 @@ from google.adk.events.event import Event, EventActions
 from google.adk.workflow import START, FunctionNode, Workflow
 from pydantic import BaseModel, Field
 
+from skills import EnvAuditSkill, LocalNetworkSkill
+
 
 class SessionState(BaseModel):
     """Pydantic model representing the workflow session state."""
@@ -89,10 +91,15 @@ def coordinator_fn(ctx: Context, node_input: Any) -> Event:
 # Node registration
 Coordinator = FunctionNode(name="Coordinator", func=coordinator_fn)
 
+# Initialize Skills
+local_network_skill = LocalNetworkSkill()
+env_audit_skill = EnvAuditSkill()
+
 Network_Specialist = LlmAgent(
     name="Network_Specialist",
     model="gemini-flash-latest",
     instruction="You are a Network Specialist. Analyze the network issue, check diagnostics, and output a proposed patch.",
+    tools=local_network_skill.get_tools(),
     output_key="pending_patch",
 )
 
@@ -100,6 +107,7 @@ Security_Specialist = LlmAgent(
     name="Security_Specialist",
     model="gemini-flash-latest",
     instruction="You are a Security Specialist. Analyze security configuration and firewall rules, and output a proposed patch.",
+    tools=env_audit_skill.get_tools(),
     output_key="pending_patch",
 )
 
