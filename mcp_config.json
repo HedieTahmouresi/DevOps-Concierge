@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "devops-concierge-mcp-server": {
+      "command": "uv",
+      "args": [
+        "run",
+        "python",
+        "/home/hedie/.gemini/antigravity/scratch/devops-concierge/mcp/server.py"
+      ]
+    }
+  }
+}
